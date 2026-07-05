@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calories Burnt Prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ═══════════════════  HERO HEADER  ════════════════════ -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-icon">🔥</div>
+      <h1 class="hero-title">Calories Burnt Prediction</h1>
+      <p class="hero-sub">
+        AI-powered estimation using Random Forest Regression &nbsp;·&nbsp; B.E./B.Tech AI&nbsp;&amp;&nbsp;ML Mini Project
+      </p>
+      <!-- Model performance badges -->
+      <div class="badge-row">
+        <span class="badge badge-green">R² {{ "%.4f"|format(metrics.r2) }}</span>
+        <span class="badge badge-blue">MAE {{ "%.1f"|format(metrics.mae) }} kcal</span>
+        <span class="badge badge-purple">RMSE {{ "%.1f"|format(metrics.rmse) }} kcal</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════  MAIN LAYOUT  ════════════════════ -->
+  <main class="page-wrap">
+
+    <!-- ──────────  LEFT: PREDICTION FORM  ────────── -->
+    <section class="card form-card">
+      <h2 class="card-title">
+        <span class="card-title-icon">📋</span> Enter Your Details
+      </h2>
+
+      <!-- Flash errors -->
+      {% if error %}
+      <div class="alert alert-error">⚠️ {{ error }}</div>
+      {% endif %}
+
+      <form action="/predict" method="POST" id="pred-form">
+
+        <!-- Gender row -->
+        <div class="form-row">
+          <label class="form-label" for="gender">Gender</label>
+          <div class="radio-group">
+            <label class="radio-pill {% if not gender or gender=='male' %}active{% endif %}">
+              <input type="radio" name="gender" value="male"
+                     {% if not gender or gender=='male' %}checked{% endif %} />
+              ♂ Male
+            </label>
+            <label class="radio-pill {% if gender=='female' %}active{% endif %}">
+              <input type="radio" name="gender" value="female"
+                     {% if gender=='female' %}checked{% endif %} />
+              ♀ Female
+            </label>
+          </div>
+        </div>
+
+        <!-- Grid of numeric inputs -->
+        <div class="input-grid">
+
+          <div class="form-group">
+            <label class="form-label" for="age">Age <span class="unit">(years)</span></label>
+            <input class="form-input" type="number" id="age" name="age"
+                   min="1" max="120" step="1" placeholder="e.g. 25"
+                   value="{{ age if age else '' }}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="height">Height <span class="unit">(cm)</span></label>
+            <input class="form-input" type="number" id="height" name="height"
+                   min="50" max="250" step="0.1" placeholder="e.g. 170"
+                   value="{{ height if height else '' }}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="weight">Weight <span class="unit">(kg)</span></label>
+            <input class="form-input" type="number" id="weight" name="weight"
+                   min="10" max="300" step="0.1" placeholder="e.g. 70"
+                   value="{{ weight if weight else '' }}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="duration">Duration <span class="unit">(min)</span></label>
+            <input class="form-input" type="number" id="duration" name="duration"
+                   min="1" max="300" step="1" placeholder="e.g. 30"
+                   value="{{ duration if duration else '' }}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="heart_rate">Heart Rate <span class="unit">(bpm)</span></label>
+            <input class="form-input" type="number" id="heart_rate" name="heart_rate"
+                   min="30" max="220" step="1" placeholder="e.g. 120"
+                   value="{{ heart_rate if heart_rate else '' }}" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="body_temp">Body Temperature <span class="unit">(°C)</span></label>
+            <input class="form-input" type="number" id="body_temp" name="body_temp"
+                   min="35" max="45" step="0.1" placeholder="e.g. 39.0"
+                   value="{{ body_temp if body_temp else '' }}" required />
+          </div>
+
+        </div><!-- /input-grid -->
+
+        <button type="submit" class="btn-predict">
+          <span class="btn-icon">🔮</span> Predict Calories Burned
+        </button>
+
+      </form>
+    </section><!-- /form-card -->
+
+    <!-- ──────────  RIGHT: RESULT + INFO  ────────── -->
+    <aside class="right-col">
+
+      <!-- ── Result Card ── -->
+      {% if prediction is defined and prediction is not none %}
+      <div class="card result-card result-{{ intensity_class }}">
+        <p class="result-label">Estimated Calories Burned</p>
+        <div class="result-value">{{ prediction }}</div>
+        <p class="result-unit">kcal</p>
+        <span class="intensity-badge intensity-{{ intensity_class }}">
+          {{ intensity }} Workout
+        </span>
+
+        <!-- Progress bar  (capped at 1200 kcal visual max) -->
+        <div class="progress-wrap">
+          <div class="progress-bar"
+               style="width: {{ [((prediction / 1200) * 100)|round|int, 100]|min }}%">
+          </div>
+        </div>
+        <p class="progress-hint">vs 1,200 kcal max reference</p>
+
+        <!-- BMI Info -->
+        <div class="bmi-row">
+          <span class="bmi-label">Your BMI</span>
+          <span class="bmi-value">{{ bmi }} <small>({{ bmi_cat }})</small></span>
+        </div>
+      </div>
+
+      {% else %}
+
+      <!-- Placeholder when no prediction yet -->
+      <div class="card placeholder-card">
+        <div class="placeholder-icon">⚡</div>
+        <p class="placeholder-text">Fill in the form and hit <strong>Predict</strong> to see your calories estimate here.</p>
+      </div>
+
+      {% endif %}
+
+      <!-- ── How It Works Card ── -->
+      <div class="card info-card">
+        <h3 class="info-title">🧠 How It Works</h3>
+        <ol class="info-list">
+          <li>Your inputs are sent to a <strong>Random Forest</strong> model trained on 15,000 exercise samples.</li>
+          <li>The model combines <strong>200 decision trees</strong> to produce an accurate estimate.</li>
+          <li>Key factors: exercise duration, weight, and heart rate dominate the prediction.</li>
+        </ol>
+        <div class="divider"></div>
+        <h3 class="info-title">📐 Features Used</h3>
+        <div class="feature-pills">
+          <span class="fpill">Gender</span>
+          <span class="fpill">Age</span>
+          <span class="fpill">Height</span>
+          <span class="fpill">Weight</span>
+          <span class="fpill">Duration</span>
+          <span class="fpill">Heart Rate</span>
+          <span class="fpill">Body Temp</span>
+        </div>
+      </div>
+
+    </aside><!-- /right-col -->
+
+  </main><!-- /page-wrap -->
+
+  <!-- ═══════════════════  FOOTER  ═════════════════════════ -->
+  <footer class="footer">
+    <p>Calories Burnt Prediction System &nbsp;·&nbsp; B.E./B.Tech AI &amp; ML Mini Project &nbsp;·&nbsp;
+       Built with <span class="heart">♥</span> using Python, scikit-learn &amp; Flask</p>
+  </footer>
+
+  <!-- Radio pill active-state toggle (JS enhancement, not required) -->
+  <script>
+    document.querySelectorAll('.radio-pill input[type="radio"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('.radio-pill').forEach(p => p.classList.remove('active'));
+        radio.parentElement.classList.add('active');
+      });
+    });
+  </script>
+
+</body>
+</html>
